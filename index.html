@@ -1,11 +1,18 @@
-<style>
-  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Cat Date Quest</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
 
-  * {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-  }
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      touch-action: none;
+    }
 
   body {
     background: #1a2a1a;
@@ -175,6 +182,8 @@
     transform: translateY(4px);
   }
 </style>
+</head>
+<body>
 
 <div id="gameWrap">
   <div id="hud">
@@ -485,6 +494,41 @@
     b.addEventListener('pointerleave', e => { set(false); b.classList.remove('on'); });
   });
 
+  // TOUCH INPUT ON CANVAS
+  CV.addEventListener('touchstart', handleTouch, {passive: false});
+  CV.addEventListener('touchmove', handleTouch, {passive: false});
+  CV.addEventListener('touchend', releaseTouch);
+  CV.addEventListener('touchcancel', releaseTouch);
+
+  function handleTouch(e) {
+    if (e.target !== CV) return;
+    e.preventDefault();
+    if (!e.touches.length) return;
+    const r = CV.getBoundingClientRect();
+    const touch = e.touches[0];
+    const tx = touch.clientX - r.left;
+    const ty = touch.clientY - r.top;
+    
+    // Virtual joystick from center of canvas
+    const cx = r.width / 2;
+    const cy = r.height / 2;
+    
+    ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].forEach(k => KEYS[k] = false);
+    
+    if (Math.abs(tx - cx) > 15) {
+      if (tx > cx) KEYS['ArrowRight'] = true;
+      else KEYS['ArrowLeft'] = true;
+    }
+    if (Math.abs(ty - cy) > 15) {
+      if (ty > cy) KEYS['ArrowDown'] = true;
+      else KEYS['ArrowUp'] = true;
+    }
+  }
+
+  function releaseTouch(e) {
+    ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].forEach(k => KEYS[k] = false);
+  }
+
   // CAMERA
   function getCam() {
     return {
@@ -567,3 +611,5 @@
   function loop() { update(); draw(); requestAnimationFrame(loop); }
   loop();
 </script>
+</body>
+</html>
