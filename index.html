@@ -1,0 +1,569 @@
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  body {
+    background: #1a2a1a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: .8rem;
+    font-family: 'Press Start 2P', monospace;
+  }
+
+  #gameWrap {
+    width: 100%;
+    max-width: 400px;
+  }
+
+  #hud {
+    background: #0d1a0d;
+    border: 2px solid #7abf5a;
+    border-bottom: none;
+    padding: .45rem .8rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .hud-l {
+    font-size: .4rem;
+    color: #a0df80;
+    letter-spacing: 1px;
+  }
+
+  .hud-r {
+    font-size: .4rem;
+    color: #f0e040;
+  }
+
+  #canvas {
+    display: block;
+    width: 100%;
+    image-rendering: pixelated;
+    border: 2px solid #7abf5a;
+    cursor: none;
+  }
+
+  #msgBox {
+    background: #0d1a0d;
+    border: 2px solid #7abf5a;
+    border-top: none;
+    padding: .5rem .7rem;
+    min-height: 2.6rem;
+    font-size: .38rem;
+    color: #c8f0a8;
+    line-height: 2;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+  }
+
+  #msgIcon {
+    font-size: .85rem;
+    flex-shrink: 0;
+  }
+
+  #dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 42px);
+    grid-template-rows: repeat(3, 42px);
+    gap: 3px;
+    margin: 8px auto 0;
+    width: fit-content;
+  }
+
+  .dp {
+    width: 42px;
+    height: 42px;
+    background: #0d1a0d;
+    border: 2px solid #3a6a2a;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: .9rem;
+    cursor: pointer;
+    color: #7abf5a;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: background .1s;
+  }
+
+  .dp:active,
+  .dp.on {
+    background: #1e3a1e;
+  }
+
+  .dp-e {
+    background: transparent;
+    border: none;
+  }
+
+  /* modals */
+  #modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(0, 0, 0, .88);
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+  }
+
+  #modal.show {
+    display: flex;
+  }
+
+  .mbox {
+    background: #0d1a0d;
+    border: 3px solid #7abf5a;
+    border-radius: 6px;
+    padding: 1.4rem 1.2rem;
+    max-width: 320px;
+    width: 100%;
+    text-align: center;
+  }
+
+  .mbox .ico {
+    font-size: 2.2rem;
+    margin-bottom: .6rem;
+  }
+
+  .mbox .mt {
+    font-size: .5rem;
+    color: #f0e040;
+    line-height: 1.9;
+    margin-bottom: .5rem;
+  }
+
+  .mbox .mb {
+    font-size: .38rem;
+    color: #c8f0a8;
+    line-height: 2.2;
+    margin-bottom: 1rem;
+    white-space: pre-line;
+  }
+
+  .mbtn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: .4rem;
+    background: #3a6a2a;
+    color: #fff;
+    border: 2px solid #7abf5a;
+    padding: .55rem 1rem;
+    cursor: pointer;
+    border-radius: 3px;
+    box-shadow: 0 4px #1e3a1e;
+    transition: all .1s;
+  }
+
+  .mbtn:hover {
+    background: #4a8a3a;
+  }
+
+  .mbtn:active {
+    box-shadow: 0 0 #1e3a1e;
+    transform: translateY(4px);
+  }
+</style>
+
+<div id="gameWrap">
+  <div id="hud">
+    <span class="hud-l">🐱 CAT DATE QUEST</span>
+    <span class="hud-r" id="hudT">🐟 0 / 4</span>
+  </div>
+  <canvas id="canvas" width="400" height="320"></canvas>
+  <div id="msgBox"><span id="msgIcon">🗺️</span><span id="msgText">Move with WASD or D-pad. Find the ❤️ marks and dig
+      for treasure!</span></div>
+  <div id="dpad">
+    <div class="dp-e"></div>
+    <div class="dp" data-d="up">▲</div>
+    <div class="dp-e"></div>
+    <div class="dp" data-d="left">◄</div>
+    <div class="dp-e"></div>
+    <div class="dp" data-d="right">►</div>
+    <div class="dp-e"></div>
+    <div class="dp" data-d="down">▼</div>
+    <div class="dp-e"></div>
+  </div>
+</div>
+
+<div id="modal">
+  <div class="mbox">
+    <div class="ico" id="mIco"></div>
+    <div class="mt" id="mTit"></div>
+    <div class="mb" id="mBod"></div>
+    <button class="mbtn" onclick="closeModal()">▶ CONTINUE</button>
+  </div>
+</div>
+
+<script>
+  const CV = document.getElementById('canvas');
+  const cx = CV.getContext('2d');
+  cx.imageSmoothingEnabled = false;
+  const TW = 16, COLS = 25, ROWS = 20, W = 400, H = 320;
+
+  // TILE IDs
+  const G = 0, TR = 1, PT = 2, WT = 3, FL = 4, SH = 5, MU = 6, RK = 7, BU = 8;
+  // G=grass TR=tree PT=path WT=water FL=flower SH=shrub MU=mushroom RK=rock BU=bush
+
+  const MAP = [
+    [TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR],
+    [TR, G, G, G, G, G, G, G, G, PT, G, G, G, G, G, G, G, G, G, G, G, G, G, G, TR],
+    [TR, G, FL, G, SH, G, TR, G, G, PT, G, G, G, TR, G, FL, G, G, SH, G, TR, G, G, FL, TR],
+    [TR, G, G, G, G, G, G, G, G, PT, G, G, G, G, G, G, G, G, G, G, G, G, G, G, TR],
+    [TR, G, RK, G, G, FL, G, G, G, PT, G, G, G, G, FL, G, G, G, G, RK, G, G, G, G, TR],
+    [TR, G, G, G, G, G, G, G, G, PT, G, G, WT, WT, WT, WT, WT, G, G, G, G, G, FL, G, TR],
+    [TR, G, TR, G, FL, G, BU, G, G, PT, G, G, WT, WT, WT, WT, WT, G, G, G, BU, G, G, G, TR],
+    [TR, G, G, G, G, G, G, G, G, PT, PT, PT, PT, PT, PT, PT, PT, PT, PT, PT, PT, PT, G, G, TR],
+    [TR, G, G, FL, G, G, G, MU, G, G, G, G, G, G, G, G, G, G, G, G, G, PT, G, G, TR],
+    [TR, G, SH, G, G, G, TR, G, G, G, G, FL, G, G, G, SH, G, G, TR, G, G, PT, G, G, TR],
+    [TR, PT, PT, PT, PT, PT, PT, PT, PT, PT, PT, PT, PT, G, G, G, G, G, G, G, G, PT, G, MU, TR],
+    [TR, G, G, G, G, G, G, G, G, G, G, G, PT, G, G, FL, G, G, G, G, G, PT, G, G, TR],
+    [TR, G, TR, G, BU, G, G, G, MU, G, G, G, PT, G, G, G, G, RK, G, G, G, PT, G, G, TR],
+    [TR, G, G, G, G, G, FL, G, G, G, TR, G, PT, G, G, SH, G, G, G, TR, G, PT, G, G, TR],
+    [TR, G, G, RK, G, G, G, G, G, G, G, G, PT, PT, PT, PT, PT, PT, PT, PT, PT, PT, G, G, TR],
+    [TR, G, G, G, G, TR, G, G, SH, G, G, G, G, G, G, G, G, G, G, G, G, G, G, G, TR],
+    [TR, G, FL, G, G, G, G, MU, G, G, G, G, G, FL, G, G, G, G, G, BU, G, G, G, FL, TR],
+    [TR, G, G, G, G, G, G, G, G, G, RK, G, G, G, G, G, SH, G, G, G, G, G, G, G, TR],
+    [TR, G, G, RK, G, G, G, G, G, FL, G, G, G, G, G, G, G, G, G, G, G, G, G, G, TR],
+    [TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR, TR],
+  ];
+
+  const TREASURES = [
+    { tx: 5, ty: 5, found: false, icon: '🚗', title: 'TREASURE #1', body: 'Act 1:\n🚗 Pick up Bi\n\n120 Hoang Hoa Tham', hint: 'Clue 1: A familiar ride!' },
+    { tx: 12, ty: 6, found: false, icon: '🍜', title: 'TREASURE #2', body: 'Act 2:\n🍜 Having dinner\n\nUnion Pizza', hint: 'Clue 2: Delicious food awaits!' },
+    { tx: 21, ty: 10, found: false, icon: '🍵', title: 'TREASURE #3', body: 'Act 3:\n🍵 Cafe time\n\nChua co y tuong=))))', hint: 'Clue 3: Where the city slows down!' },
+    { tx: 8, ty: 16, found: false, icon: '🏠', title: 'TREASURE #4', body: 'Act 4:\n🏠 Back home\n\n120 Hoang Hoa Tham', hint: 'Clue 4: Safely back to your nest!' }
+  ];
+
+  const CAT = { x: 2, y: 2, px: 32, py: 32, dir: 2, frame: 0, ftimer: 0, moving: false, spd: 2.2 };
+  const KEYS = {};
+  let tick = 0, found = 0, noC = 0;
+
+  // palette
+  const PAL = {
+    grass0: '#5a9a40', grass1: '#4a8a30', grass2: '#6aaa50',
+    tree0: '#2a6a1a', tree1: '#1e5010', tree2: '#3a7a2a', trunk: '#6a3a10',
+    path: '#d4b87a', path1: '#c4a86a',
+    water0: '#5098c8', water1: '#70b8e8', water2: '#3878a8',
+    flower_stem: '#4a8a30', flower_p: '#f080a0', flower_c: '#f8e040',
+    shrub: '#3a7a20', shrub1: '#2a6a10',
+    mush_cap: '#d04030', mush_spot: '#f8f0e8', mush_stem: '#e8dcc8',
+    rock: '#8a8a7a', rock1: '#6a6a5a',
+    bush: '#3a7a20', bush1: '#4a8a30',
+  };
+
+  function drawTile(tx, ty, ox, oy) {
+    const t = MAP[ty][tx];
+    // base grass always
+    cx.fillStyle = ((tx + ty) % 2 === 0) ? PAL.grass0 : PAL.grass1;
+    cx.fillRect(ox, oy, TW, TW);
+
+    if (t === G) {
+      // tiny detail
+      if ((tx * 3 + ty * 7) % 11 === 0) { cx.fillStyle = PAL.grass2; cx.fillRect(ox + 5, oy + 8, 1, 2); cx.fillRect(ox + 7, oy + 7, 1, 3); }
+      if ((tx * 5 + ty * 3) % 9 === 0) { cx.fillStyle = PAL.grass2; cx.fillRect(ox + 11, oy + 4, 1, 2); }
+    }
+    else if (t === TR) {
+      cx.fillStyle = PAL.tree0; cx.fillRect(ox, oy, TW, TW);
+      // canopy
+      cx.fillStyle = PAL.tree2; cx.fillRect(ox + 2, oy + 1, 12, 8);
+      cx.fillStyle = PAL.tree1; cx.fillRect(ox + 4, oy + 0, 8, 4);
+      cx.fillStyle = PAL.tree2; cx.fillRect(ox + 5, oy + 2, 4, 3);
+      // trunk
+      cx.fillStyle = PAL.trunk; cx.fillRect(ox + 6, oy + 9, 4, 7);
+      // shadow
+      cx.fillStyle = 'rgba(0,0,0,.15)'; cx.fillRect(ox + 2, oy + 14, TW - 2, 2);
+    }
+    else if (t === PT) {
+      cx.fillStyle = PAL.path; cx.fillRect(ox, oy, TW, TW);
+      cx.fillStyle = PAL.path1;
+      cx.fillRect(ox + 1, oy + 1, 3, 2); cx.fillRect(ox + 9, oy + 8, 4, 2); cx.fillRect(ox + 5, oy + 12, 2, 2);
+    }
+    else if (t === WT) {
+      cx.fillStyle = PAL.water2; cx.fillRect(ox, oy, TW, TW);
+      const woff = tick % 20 < 10 ? 0 : 2;
+      cx.fillStyle = PAL.water0; cx.fillRect(ox, oy + woff, TW, 4);
+      cx.fillStyle = PAL.water1; cx.fillRect(ox + 1, oy + woff + 1, 6, 1);
+      cx.fillStyle = PAL.water0; cx.fillRect(ox, oy + 8 + woff % 4, TW, 3);
+      cx.fillStyle = PAL.water1; cx.fillRect(ox + 4, oy + 9 + woff % 4, 5, 1);
+      // lily pad
+      if ((tx + ty) % 4 === 0) { cx.fillStyle = '#3a8a30'; cx.fillRect(ox + 4, oy + 5, 6, 5); cx.fillStyle = '#f06080'; cx.fillRect(ox + 6, oy + 6, 2, 2); }
+    }
+    else if (t === FL) {
+      if ((tx + ty) % 3 === 0) {
+        cx.fillStyle = PAL.flower_stem; cx.fillRect(ox + 7, oy + 8, 2, 6);
+        cx.fillStyle = PAL.flower_p;
+        cx.fillRect(ox + 5, oy + 4, 2, 2); cx.fillRect(ox + 9, oy + 4, 2, 2);
+        cx.fillRect(ox + 4, oy + 6, 2, 2); cx.fillRect(ox + 10, oy + 6, 2, 2);
+        cx.fillRect(ox + 6, oy + 3, 4, 2);
+        cx.fillStyle = PAL.flower_c; cx.fillRect(ox + 7, oy + 5, 2, 2);
+      } else {
+        cx.fillStyle = '#e860f0';
+        cx.fillRect(ox + 6, oy + 4, 2, 2); cx.fillRect(ox + 8, oy + 4, 2, 2);
+        cx.fillRect(ox + 5, oy + 6, 2, 2); cx.fillRect(ox + 9, oy + 6, 2, 2);
+        cx.fillRect(ox + 7, oy + 3, 2, 2);
+        cx.fillStyle = '#f8f040'; cx.fillRect(ox + 7, oy + 5, 2, 2);
+        cx.fillStyle = PAL.flower_stem; cx.fillRect(ox + 7, oy + 8, 2, 6);
+      }
+    }
+    else if (t === SH) {
+      cx.fillStyle = PAL.shrub1; cx.fillRect(ox + 2, oy + 6, 12, 8);
+      cx.fillStyle = PAL.shrub; cx.fillRect(ox + 1, oy + 4, 14, 8);
+      cx.fillStyle = '#4a9a30'; cx.fillRect(ox + 3, oy + 3, 10, 5);
+      cx.fillStyle = '#5aaa40'; cx.fillRect(ox + 5, oy + 2, 6, 4);
+      cx.fillStyle = '#6aba50'; cx.fillRect(ox + 6, oy + 4, 4, 2);
+    }
+    else if (t === MU) {
+      cx.fillStyle = PAL.mush_stem; cx.fillRect(ox + 6, oy + 9, 4, 6);
+      cx.fillStyle = PAL.mush_cap; cx.fillRect(ox + 3, oy + 4, 10, 7);
+      cx.fillStyle = '#e05020'; cx.fillRect(ox + 4, oy + 3, 8, 3);
+      cx.fillStyle = PAL.mush_spot; cx.fillRect(ox + 5, oy + 5, 2, 2); cx.fillRect(ox + 9, oy + 6, 2, 2);
+    }
+    else if (t === RK) {
+      cx.fillStyle = PAL.rock; cx.fillRect(ox + 3, oy + 6, 10, 8);
+      cx.fillStyle = PAL.rock1; cx.fillRect(ox + 4, oy + 5, 8, 9);
+      cx.fillStyle = '#aaaaaa'; cx.fillRect(ox + 5, oy + 6, 4, 3);
+      cx.fillStyle = 'rgba(0,0,0,.2)'; cx.fillRect(ox + 4, oy + 12, 10, 2);
+    }
+    else if (t === BU) {
+      cx.fillStyle = PAL.bush1; cx.fillRect(ox + 1, oy + 7, 14, 8);
+      cx.fillStyle = PAL.bush; cx.fillRect(ox + 0, oy + 5, 16, 8);
+      cx.fillStyle = '#5aaa40'; cx.fillRect(ox + 2, oy + 3, 12, 6);
+      cx.fillStyle = '#6aba50'; cx.fillRect(ox + 5, oy + 2, 6, 5);
+      // berries
+      cx.fillStyle = '#e03050'; cx.fillRect(ox + 3, oy + 7, 2, 2); cx.fillRect(ox + 10, oy + 6, 2, 2); cx.fillRect(ox + 7, oy + 9, 2, 2);
+    }
+  }
+
+  // ── DRAW HEART MARK ──
+  function drawHeart(tx, ty, cam) {
+    const ox = tx * TW - cam.x, oy = ty * TW - cam.y;
+    if (ox < -TW || ox > W || oy < -TW || oy > H) return;
+    const p = 0.75 + 0.25 * Math.sin(tick * .12);
+    cx.globalAlpha = p;
+    // heart shape in pixel
+    cx.fillStyle = '#ff4488';
+    cx.fillRect(ox + 4, oy + 3, 3, 2); cx.fillRect(ox + 9, oy + 3, 3, 2);
+    cx.fillRect(ox + 3, oy + 5, 10, 4);
+    cx.fillRect(ox + 4, oy + 9, 8, 2);
+    cx.fillRect(ox + 5, oy + 11, 6, 1);
+    cx.fillRect(ox + 6, oy + 12, 4, 1);
+    cx.fillRect(ox + 7, oy + 13, 2, 1);
+    cx.fillStyle = '#ff88bb';
+    cx.fillRect(ox + 5, oy + 4, 2, 2);
+    cx.globalAlpha = 1;
+  }
+
+  // ── DRAW CAT ──
+  function drawCat(px, py, dir, frame) {
+    const x = Math.round(px), y = Math.round(py);
+    const f = frame % 2;
+    const moving = CAT.moving;
+
+    // shadow
+    cx.fillStyle = 'rgba(0,0,0,.18)'; cx.fillRect(x + 2, y + 14, 12, 3);
+
+    // body
+    cx.fillStyle = '#f0d8b0'; // cream cat
+    cx.fillRect(x + 3, y + 7, 10, 8);
+
+    // belly (lighter)
+    cx.fillStyle = '#f8ece0';
+    cx.fillRect(x + 5, y + 9, 6, 5);
+
+    // stripes
+    cx.fillStyle = '#d4a870';
+    cx.fillRect(x + 3, y + 8, 2, 2); cx.fillRect(x + 11, y + 8, 2, 2);
+    cx.fillRect(x + 4, y + 11, 1, 3); cx.fillRect(x + 11, y + 11, 1, 3);
+
+    // head
+    cx.fillStyle = '#f0d8b0';
+    cx.fillRect(x + 3, y + 1, 10, 8);
+
+    // ears
+    cx.fillStyle = '#f0d8b0';
+    cx.fillRect(x + 3, y + 0, 3, 3); cx.fillRect(x + 10, y + 0, 3, 3);
+    cx.fillStyle = '#f0a0a0'; // inner ear pink
+    cx.fillRect(x + 4, y + 0, 2, 2); cx.fillRect(x + 10, y + 0, 2, 2);
+
+    // face based on direction
+    if (dir === 2 || dir === 0) { // front/back
+      // eyes
+      cx.fillStyle = '#1a1a2a';
+      cx.fillRect(x + 5, y + 4, 2, 2); cx.fillRect(x + 9, y + 4, 2, 2);
+      // eye shine
+      cx.fillStyle = '#ffffff';
+      cx.fillRect(x + 6, y + 4, 1, 1); cx.fillRect(x + 10, y + 4, 1, 1);
+      // nose
+      cx.fillStyle = '#f07090'; cx.fillRect(x + 7, y + 6, 2, 1);
+      // mouth
+      cx.fillStyle = '#1a1a2a'; cx.fillRect(x + 6, y + 7, 1, 1); cx.fillRect(x + 9, y + 7, 1, 1);
+      // whiskers
+      cx.fillStyle = 'rgba(80,60,40,.5)';
+      cx.fillRect(x + 1, y + 6, 4, 1); cx.fillRect(x + 11, y + 6, 4, 1);
+      cx.fillRect(x + 0, y + 7, 3, 1); cx.fillRect(x + 13, y + 7, 3, 1);
+    } else if (dir === 3) { // right
+      cx.fillStyle = '#1a1a2a'; cx.fillRect(x + 10, y + 4, 2, 2);
+      cx.fillStyle = '#ffffff'; cx.fillRect(x + 11, y + 4, 1, 1);
+      cx.fillStyle = '#f07090'; cx.fillRect(x + 11, y + 6, 1, 1);
+      cx.fillStyle = 'rgba(80,60,40,.5)';
+      cx.fillRect(x + 11, y + 6, 5, 1); cx.fillRect(x + 12, y + 7, 4, 1);
+    } else { // left
+      cx.fillStyle = '#1a1a2a'; cx.fillRect(x + 4, y + 4, 2, 2);
+      cx.fillStyle = '#ffffff'; cx.fillRect(x + 4, y + 4, 1, 1);
+      cx.fillStyle = '#f07090'; cx.fillRect(x + 4, y + 6, 1, 1);
+      cx.fillStyle = 'rgba(80,60,40,.5)';
+      cx.fillRect(x + 0, y + 6, 5, 1); cx.fillRect(x + 0, y + 7, 4, 1);
+    }
+
+    // tail
+    cx.fillStyle = '#e8c898';
+    cx.fillRect(x + 1, y + 10, 2, 3);
+    cx.fillRect(x + 0, y + 8, 2, 3);
+    cx.fillStyle = '#f0d8b0'; cx.fillRect(x + 0, y + 7, 2, 2);
+
+    // legs animated
+    cx.fillStyle = '#f0d8b0';
+    if (moving) {
+      if (f === 0) {
+        cx.fillRect(x + 4, y + 14, 3, 3); cx.fillRect(x + 9, y + 13, 3, 3);
+      } else {
+        cx.fillRect(x + 4, y + 13, 3, 3); cx.fillRect(x + 9, y + 14, 3, 3);
+      }
+    } else {
+      cx.fillRect(x + 4, y + 13, 3, 3); cx.fillRect(x + 9, y + 13, 3, 3);
+    }
+    // paws
+    cx.fillStyle = '#f8c8c0';
+    if (moving) {
+      cx.fillRect(x + (f === 0 ? 4 : 4), y + 15, 3, 2); cx.fillRect(x + (f === 0 ? 9 : 9), y + (f === 0 ? 14 : 15), 3, 2);
+    } else {
+      cx.fillRect(x + 4, y + 15, 3, 2); cx.fillRect(x + 9, y + 15, 3, 2);
+    }
+
+    // near-treasure: show paw up
+    const ptx = Math.round(CAT.x), pty = Math.round(CAT.y);
+    const near = TREASURES.some(t => !t.found && Math.abs(t.tx - ptx) < 1.5 && Math.abs(t.ty - pty) < 1.5);
+    if (near) {
+      // paw raised with sparkle
+      cx.fillStyle = '#f0d8b0'; cx.fillRect(x + 13, y + 4, 3, 4);
+      cx.fillStyle = '#f8c8c0'; cx.fillRect(x + 13, y + 3, 3, 2);
+      cx.fillStyle = '#f0e040';
+      cx.fillRect(x + 15, y + 1, 2, 2); cx.fillRect(x + 17, y + 3, 1, 1); cx.fillRect(x + 14, y + 0, 1, 1);
+    }
+  }
+
+  // walkable
+  function walk(tx, ty) {
+    if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) return false;
+    const t = MAP[Math.round(ty)][Math.round(tx)];
+    return t !== TR && t !== WT && t !== RK;
+  }
+
+  // INPUT
+  window.addEventListener('keydown', e => { KEYS[e.key] = true; if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault(); });
+  window.addEventListener('keyup', e => { KEYS[e.key] = false; });
+  document.querySelectorAll('.dp').forEach(b => {
+    const d = b.dataset.d;
+    const set = v => {
+      KEYS[d === 'up' ? 'ArrowUp' : d === 'down' ? 'ArrowDown' : d === 'left' ? 'ArrowLeft' : 'ArrowRight'] = v;
+      KEYS[d === 'up' ? 'w' : d === 'down' ? 's' : d === 'left' ? 'a' : 'd'] = v;
+    };
+    b.addEventListener('pointerdown', e => { e.preventDefault(); set(true); b.classList.add('on'); });
+    b.addEventListener('pointerup', e => { e.preventDefault(); set(false); b.classList.remove('on'); });
+    b.addEventListener('pointerleave', e => { set(false); b.classList.remove('on'); });
+  });
+
+  // CAMERA
+  function getCam() {
+    return {
+      x: Math.max(0, Math.min(CAT.px + TW / 2 - W / 2, COLS * TW - W)),
+      y: Math.max(0, Math.min(CAT.py + TW / 2 - H / 2, ROWS * TW - H)),
+    };
+  }
+
+  // UPDATE
+  function update() {
+    tick++;
+    let nx = CAT.x, ny = CAT.y, mv = false;
+    const sp = CAT.spd / TW;
+    if (KEYS['ArrowUp'] || KEYS['w'] || KEYS['W']) { ny -= sp; CAT.dir = 0; mv = true; }
+    if (KEYS['ArrowDown'] || KEYS['s'] || KEYS['S']) { ny += sp; CAT.dir = 2; mv = true; }
+    if (KEYS['ArrowLeft'] || KEYS['a'] || KEYS['A']) { nx -= sp; CAT.dir = 1; mv = true; }
+    if (KEYS['ArrowRight'] || KEYS['d'] || KEYS['D']) { nx += sp; CAT.dir = 3; mv = true; }
+    const hw = .3;
+    if (walk(nx + hw, CAT.y + hw) && walk(nx + hw, CAT.y + 1 - hw) && walk(nx - hw, CAT.y + hw) && walk(nx - hw, CAT.y + 1 - hw)) CAT.x = nx;
+    if (walk(CAT.x + hw, ny + hw) && walk(CAT.x + hw, ny + 1 - hw) && walk(CAT.x - hw, ny + hw) && walk(CAT.x - hw, ny + 1 - hw)) CAT.y = ny;
+    CAT.moving = mv;
+    if (mv) { CAT.ftimer++; if (CAT.ftimer % 7 === 0) CAT.frame++; }
+    CAT.px = CAT.x * TW; CAT.py = CAT.y * TW;
+
+    if (!document.getElementById('modal').classList.contains('show')) {
+      TREASURES.forEach(t => {
+        if (!t.found && Math.abs(CAT.x - t.tx) + Math.abs(CAT.y - t.ty) < 1.1) {
+          t.found = true; found++;
+          document.getElementById('hudT').textContent = `🐟 ${found} / 4`;
+          if (found < 4) openModal(t); else window.location.href = 'timeline.html';
+        }
+      });
+      const near = TREASURES.find(t => !t.found && Math.abs(t.tx - CAT.x) < 2.5 && Math.abs(t.ty - CAT.y) < 2.5);
+      if (near) setMsg('🐾', near.hint);
+      else if (mv) setMsg('🗺️', 'Find the red ❤️ marks on the map!');
+    }
+  }
+
+  function setMsg(ico, txt) { document.getElementById('msgIcon').textContent = ico; document.getElementById('msgText').textContent = txt; }
+  function openModal(t) {
+    document.getElementById('mIco').textContent = t.icon;
+    document.getElementById('mTit').textContent = t.title;
+    document.getElementById('mBod').textContent = t.body;
+    document.getElementById('modal').classList.add('show');
+  }
+  function closeModal() { document.getElementById('modal').classList.remove('show'); setMsg('🐾', `${found}/4 treasures found! Keep going~`); }
+
+  // DRAW
+  function draw() {
+    const cam = getCam();
+    cx.clearRect(0, 0, W, H);
+    const sc = Math.floor(cam.x / TW), ec = Math.min(sc + Math.ceil(W / TW) + 1, COLS);
+    const sr = Math.floor(cam.y / TW), er = Math.min(sr + Math.ceil(H / TW) + 1, ROWS);
+    for (let r = sr; r < er; r++)for (let c = sc; c < ec; c++)drawTile(c, r, c * TW - cam.x, r * TW - cam.y);
+
+    // hearts
+    TREASURES.forEach(t => { if (!t.found) drawHeart(t.tx, t.ty, cam); });
+
+    // cat
+    drawCat(CAT.px - cam.x, CAT.py - cam.y, CAT.dir, CAT.frame);
+
+    // minimap
+    const mw = 64, mh = 40, mx = W - mw - 5, my = 5;
+    cx.fillStyle = 'rgba(10,25,10,.75)'; cx.fillRect(mx - 1, my - 1, mw + 2, mh + 2);
+    cx.strokeStyle = '#7abf5a'; cx.lineWidth = 1; cx.strokeRect(mx - 1, my - 1, mw + 2, mh + 2);
+    for (let r = 0; r < ROWS; r++)for (let c = 0; c < COLS; c++) {
+      const t = MAP[r][c];
+      cx.fillStyle = t === TR ? '#2a5a18' : t === WT ? '#3878a8' : t === PT ? '#c8a060' : t === FL ? '#d060a0' : t === RK ? '#6a6a5a' : '#4a8a30';
+      cx.fillRect(mx + c * (mw / COLS), my + r * (mh / ROWS), Math.ceil(mw / COLS), Math.ceil(mh / ROWS));
+    }
+    // treasure hearts on minimap
+    TREASURES.forEach(t => {
+      if (!t.found) { cx.fillStyle = '#ff4488'; cx.fillRect(mx + t.tx * (mw / COLS) - 1, my + t.ty * (mh / ROWS) - 1, 3, 3); }
+    });
+    // player dot
+    cx.fillStyle = '#fff070';
+    cx.fillRect(mx + CAT.x * (mw / COLS) - 1, my + CAT.y * (mh / ROWS) - 1, 3, 3);
+  }
+
+  function loop() { update(); draw(); requestAnimationFrame(loop); }
+  loop();
+</script>
